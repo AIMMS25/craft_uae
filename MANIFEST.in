@@ -1,0 +1,18 @@
+include MANIFEST.in
+include requirements.txt
+include *.json
+include *.md
+include *.py
+include *.txt
+recursive-include craft_uae *.css
+recursive-include craft_uae *.csv
+recursive-include craft_uae *.html
+recursive-include craft_uae *.ico
+recursive-include craft_uae *.js
+recursive-include craft_uae *.json
+recursive-include craft_uae *.md
+recursive-include craft_uae *.png
+recursive-include craft_uae *.py
+recursive-include craft_uae *.svg
+recursive-include craft_uae *.txt
+recursive-exclude craft_uae *.pyc
