@@ -35,16 +35,23 @@ def get_columns():
 def get_data(filters=None):
 	"""Returns the list of dictionaries. Each dictionary is a row in the datatable and chart data."""
 	data = []
-	emirates, amounts_by_emirate = append_vat_on_sales(data, filters)
-	append_vat_on_expenses(data, filters)
+	totals = {
+		"total_sales_amount":0,
+		"due_tax":0,
+		"total_expense_amount":0,
+		"recoverable_tax":0,
+	}
+	emirates, amounts_by_emirate = append_vat_on_sales(data, filters, totals)
+	append_vat_on_expenses(data, filters, totals)
+	append_total_vat_details(data, totals)
 	return data, emirates, amounts_by_emirate
 
 
-def append_vat_on_sales(data, filters):
+def append_vat_on_sales(data, filters, totals):
 	"""Appends Sales and All Other Outputs."""
 	append_data(data, "", _("VAT on Sales and All Other Outputs"), "", "")
 
-	emirates, amounts_by_emirate = standard_rated_expenses_emiratewise(data, filters)
+	emirates, amounts_by_emirate = standard_rated_expenses_emiratewise(data, filters, totals)
 
 	append_data(
 		data,
@@ -54,6 +61,9 @@ def append_vat_on_sales(data, filters):
 		frappe.format((-1) * get_tourist_tax_return_tax(filters), "Currency"),
 	)
 
+	totals["total_sales_amount"] -= get_tourist_tax_return_total(filters)
+	totals["due_tax"] -= get_tourist_tax_return_tax(filters)
+
 	append_data(
 		data,
 		"3",
@@ -62,25 +72,37 @@ def append_vat_on_sales(data, filters):
 		frappe.format(get_reverse_charge_tax(filters), "Currency"),
 	)
 
+	totals["total_sales_amount"] += get_reverse_charge_total(filters)
+	totals["due_tax"] += get_reverse_charge_tax(filters)
+
 	append_data(
 		data, "4", _("Zero Rated"), frappe.format(get_zero_rated_total(filters), "Currency"), "-"
 	)
+
+	totals["total_sales_amount"] += get_zero_rated_total(filters)
 
 	append_data(
 		data, "5", _("Exempt Supplies"), frappe.format(get_exempt_total(filters), "Currency"), "-"
 	)
 
+	totals["total_sales_amount"] += get_exempt_total(filters)
+
+	append_data(data,"", _("Totals"), frappe.format(totals["total_sales_amount"], "Currency"), frappe.format(totals["due_tax"], "Currency"))
 	append_data(data, "", "", "", "")
+
 
 	return emirates, amounts_by_emirate
 
 
-def standard_rated_expenses_emiratewise(data, filters):
+def standard_rated_expenses_emiratewise(data, filters, totals):
 	"""Append emiratewise standard rated expenses and vat."""
 	total_emiratewise = get_total_emiratewise(filters)
 	emirates = get_emirates()
 	amounts_by_emirate = {}
 	for emirate, amount, vat in total_emiratewise:
+		if emirate:
+			totals["total_sales_amount"] += amount
+			totals["due_tax"] += vat
 		amounts_by_emirate[emirate] = {
 			"legend": emirate,
 			"raw_amount": amount,
@@ -110,7 +132,7 @@ def append_emiratewise_expenses(data, emirates, amounts_by_emirate):
 	return amounts_by_emirate
 
 
-def append_vat_on_expenses(data, filters):
+def append_vat_on_expenses(data, filters, totals):
 	"""Appends Expenses and All Other Inputs."""
 	append_data(data, "", _("VAT on Expenses and All Other Inputs"), "", "")
 	append_data(
@@ -128,6 +150,23 @@ def append_vat_on_expenses(data, filters):
 		frappe.format(get_reverse_charge_recoverable_tax(filters), "Currency"),
 	)
 
+	totals["total_expense_amount"] += get_standard_rated_expenses_total(filters)
+	totals["total_expense_amount"] += get_reverse_charge_recoverable_total(filters)
+	totals["recoverable_tax"] += get_standard_rated_expenses_tax(filters)
+	totals["recoverable_tax"] += get_reverse_charge_recoverable_tax(filters)
+
+	append_data(data, "", "Totals", frappe.format(totals["total_expense_amount"], "Currency"), frappe.format(totals["recoverable_tax"], "Currency"))
+	append_data(data, "", "", "", "")
+
+
+
+def append_total_vat_details(data, totals):
+	append_data(data, "", _("Net VAT Due"), "", "")
+	append_data(data, "11", _("Due Tax"), frappe.format(totals["due_tax"], "Currency"), "")
+	append_data(data, "12", _("Recoverable Tax"), frappe.format(totals["recoverable_tax"], "Currency"), "")
+	append_data(data, "13", _("Payable Tax"), frappe.format(totals["due_tax"]-totals["recoverable_tax"], "Currency"), "")
+
+
 
 def append_data(data, no, legend, amount, vat_amount):
 	"""Returns data with appended value."""
@@ -137,18 +176,17 @@ def append_data(data, no, legend, amount, vat_amount):
 def get_total_emiratewise(filters):
 	"""Returns Emiratewise Amount and Taxes."""
 	conditions = get_conditions(filters)
-	print("************running**************")
 	try:
 		return frappe.db.sql(
 			"""
 			select
-				s.vat_emirate as emirate, sum(i.base_amount) as total, sum(i.tax_amount * s.conversion_rate)
+				s.vat_emirate as emirate, sum(i.base_net_amount) as total, sum(i.tax_amount * s.conversion_rate)
 			from
 				`tabSales Invoice Item` i inner join `tabSales Invoice` s
 			on
 				i.parent = s.name
 			where
-				s.docstatus = 1 and  i.is_exempt != 1 and i.is_zero_rated != 1
+				s.docstatus = 1 and  i.is_exempt != 1 and i.is_zero_rated != 1 and i.tax_amount > 0
 				{where_conditions}
 			group by
 				s.vat_emirate;
@@ -363,7 +401,7 @@ def get_zero_rated_total(filters):
 			on
 				i.parent = s.name
 			where
-				s.docstatus = 1 and  i.is_zero_rated = 1
+				s.docstatus = 1 and  i.tax_amount = 0
 				{where_conditions} ;
 			""".format(
 					where_conditions=conditions

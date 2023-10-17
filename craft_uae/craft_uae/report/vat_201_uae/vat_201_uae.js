@@ -29,7 +29,7 @@ frappe.query_reports["VAT 201 UAE"] = {
 	],
 	"formatter": function(value, row, column, data, default_formatter) {
 		if (data
-			&& (data.legend=='VAT on Sales and All Other Outputs' || data.legend=='VAT on Expenses and All Other Inputs')
+			&& (data.legend=='VAT on Sales and All Other Outputs' || data.legend=='VAT on Expenses and All Other Inputs' || data.legend == 'Totals' || data.legend == "Net VAT Due")
 			&& data.legend==value) {
 			value = $(`<span>${value}</span>`);
 			var $value = $(value).css("font-weight", "bold");
