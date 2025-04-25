@@ -127,9 +127,9 @@ app_license = "MIT"
 # }
 
 doc_events = {
-    "Sales Invoice": {
-        "before_save":"craft_uae.events.sales_invoice.before_save"
-    },
+    # "Sales Invoice": {
+    #     "before_save":"craft_uae.events.sales_invoice.before_save"
+    # },
     "Purchase Invoice": {
         "before_save":"craft_uae.events.purchase_invoice.before_save"
     },
