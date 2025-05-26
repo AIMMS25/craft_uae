@@ -318,7 +318,7 @@ def get_conditions_join(filters):
 def get_standard_rated_expenses_total(filters):
 	"""Returns the sum of the total of each Purchase invoice made with recoverable reverse charge."""
 	query_filters = get_filters(filters)
-	query_filters.append(["recoverable_standard_rated_expenses", ">", 0])
+	query_filters.append(["recoverable_standard_rated_expenses", "!=", 0])
 	query_filters.append(["docstatus", "=", 1])
 	try:
 		return (
@@ -334,7 +334,7 @@ def get_standard_rated_expenses_total(filters):
 def get_standard_rated_expenses_tax(filters):
 	"""Returns the sum of the tax of each Purchase invoice made."""
 	query_filters = get_filters(filters)
-	query_filters.append(["recoverable_standard_rated_expenses", ">", 0])
+	query_filters.append(["recoverable_standard_rated_expenses", "!=", 0])
 	query_filters.append(["docstatus", "=", 1])
 	try:
 		return (
